@@ -60,15 +60,18 @@ No local R installation is required when running the app in Docker.
 
 ---
 
-## Running locally (RStudio)
+## Getting started
 
 Clone the repository:
 
 ```bash
 git clone https://github.com/thoroo/phd-forecast.git
+cd phd-forecast
 ```
 
-Open the project in RStudio or start R in the project directory, then restore the environment:
+### Local development
+
+If you want to run the app directly on your computer, open the project in RStudio or start R in the project directory, then restore the package environment:
 
 ```r
 install.packages("renv")
@@ -81,9 +84,9 @@ Run the app:
 shiny::runApp()
 ```
 
-## Running with Docker
+## Docker deployment
 
-If you prefer to self-host the app in a container, Docker is the recommended deployment method.
+If you prefer to self-host the app as a docker container.
 
 Build the image:
 
@@ -101,11 +104,13 @@ Then open:
 
 `http://localhost:3838`
 
-## Running with Docker Compose
+## Docker Compose
 
-You can also use Docker Compose for easier lifecycle management:
+Docker Compose provides an easier way to manage the app lifecycle:
 
 ```sh
+cp docker-compose.yml.example docker-compose.yml
+
 docker compose up -d --build
 ```
 
