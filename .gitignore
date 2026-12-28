@@ -49,3 +49,6 @@ rsconnect/
 # OS
 .DS_Store
 Thumbs.db
+
+# Local Docker Compose configuration
+/docker-compose.yml
