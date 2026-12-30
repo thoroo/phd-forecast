@@ -1,5 +1,7 @@
 # PhD-forecast
 
+[![Docker image build and smoke test](https://github.com/thoroo/phd-forecast/actions/workflows/docker-ci.yml/badge.svg?branch=main&event=push)](https://github.com/thoroo/phd-forecast/actions/workflows/docker-ci.yml)
+
 > **⚠️ Beta software — projections may be inaccurate. Use for guidance only.**
 
 **PhD-forecast** is an interactive R Shiny application for estimating timelines, milestones, and projected completion dates for PhD studies primarily in Sweden based on recorded prolongation (extensions) and individual circumstances.
