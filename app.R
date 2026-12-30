@@ -313,33 +313,199 @@ semester_breaks <- function(xmin, xmax) {
 lang_choices <- available_languages()
 lang_default <- if ("en" %in% unname(lang_choices)) "en" else unname(lang_choices)[1]
 
-ui <- fluidPage(
-  fluidRow(
-    column(8, uiOutput("title_ui")),
-    column(
-      2,
-      div(
-        style = "margin-top: 20px;",
-        checkboxInput("advanced_mode", "Advanced mode", value = FALSE)
+average_controls <- function(label) {
+  tagList(
+    h4(label("person", "Person")),
+    numericInput("birth_year", label("birth_year", "Birth year"), value = year(Sys.Date()) - 30, min = 1940, max = year(Sys.Date())),
+    h4(label("status", "Current status")),
+    dateInput("start", label("start_date", "Start date"), value = Sys.Date() %m-% months(6)),
+    conditionalPanel(
+      condition = "input.advanced_mode == true",
+      dateInput("today", label("today_date", "Current date"), value = Sys.Date())
+    ),
+    numericInput("remaining_checkpoint", label("remaining_activity", "Remaining activity (months)"), value = default_remaining_activity, min = 0, max = required_work, step = 0.01),
+    h4(label("future", "Future assumption")),
+    sliderInput("future_prolong", label("prolong", "Expected future prolongation (%)"), min = 0, max = 50, value = 10),
+    conditionalPanel(
+      condition = "input.advanced_mode == true",
+      checkboxInput("compare", label = label("compare", "Enable scenario B"), value = FALSE),
+      conditionalPanel(
+        condition = "input.compare == true",
+        sliderInput("future_prolong_B", label("prolong", "Expected future prolongation (%)"), min = 0, max = 50, value = 20)
       )
     ),
-    column(
-      2,
-      div(
-        style = "margin-top: 20px;",
-        selectInput(
-          "lang_select",
-          NULL,
-          choices = lang_choices,
-          selected = lang_default,
-          width = "100%"
+    radioButtons(
+      "avg_plot_mode",
+      label = label("plot_style", "Plot style"),
+      choiceNames = list(label("timeline_view", "Timeline view"), label("activity_view", "Activity view")),
+      choiceValues = c("timeline", "activity"),
+      selected = "timeline",
+      inline = TRUE
+    ),
+    hr(),
+    strong(label("requirement", "Program requirement:")),
+    p(label("req_text", "48 work months (no prolongation)"))
+  )
+}
+
+semester_controls <- function(label) {
+  tagList(
+    h4(label("person", "Person")),
+    numericInput("birth_year_sem", label("birth_year", "Birth year"), value = year(Sys.Date()) - 30, min = 1940, max = year(Sys.Date())),
+    h4(label("status", "Current status")),
+    dateInput("start_sem", label("start_date", "Start date"), value = Sys.Date() %m-% months(6)),
+    radioButtons(
+      "sem_plot_mode",
+      label = label("plot_style", "Plot style"),
+      choiceNames = list(label("timeline_view", "Timeline view"), label("activity_view", "Activity view")),
+      choiceValues = c("timeline", "activity"),
+      selected = "timeline",
+      inline = TRUE
+    ),
+    h4(label("prolongation_per_semester", "Prolongation per semester (%)")),
+    lapply(1:8, function(i) {
+      numericInput(
+        inputId = paste0("sem_p_", i),
+        label   = tagList(label("semester", "Semester"), paste0(" ", i)),
+        value   = 0,
+        min     = 0,
+        max     = 100,
+        step    = 1
+      )
+    })
+  )
+}
+
+forecast_tabs <- function(label) {
+  tabsetPanel(
+    id = "forecast_tab",
+    tabPanel(
+      label("tab_average_prolongation", "Average prolongation"),
+      value = "average_prolongation",
+      fluidRow(
+        column(4, average_controls(label)),
+        column(
+          8,
+          uiOutput("forecast_title"),
+          plotlyOutput("timeline_plot", height = 350),
+          hr(),
+          fluidRow(
+            column(
+              6,
+              uiOutput("milestones_title"),
+              verbatimTextOutput("milestone_text")
+            ),
+            column(
+              6,
+              uiOutput("stats_title"),
+              verbatimTextOutput("stats_text")
+            )
+          )
         )
       )
+    ),
+
+    tabPanel(
+      label("tab_semester_prolongation", "Semester prolongation"),
+      value = "semester_prolongation",
+      fluidRow(
+        column(4, semester_controls(label)),
+        column(
+          8,
+          uiOutput("forecast_title_sem"),
+          plotlyOutput("timeline_plot_sem", height = 520),
+          hr(),
+          fluidRow(
+            column(
+              6,
+              h4(label("milestones", "Milestones")),
+              verbatimTextOutput("milestone_text_sem")
+            ),
+            column(
+              6,
+              h4(label("stats", "Statistics")),
+              verbatimTextOutput("stats_text_sem")
+            )
+          ),
+          hr(),
+          verbatimTextOutput("summary_sem")
+        )
+      )
+    ),
+
+    tabPanel(
+      label("tab_instructions", "Instructions"),
+      value = "instructions",
+      fluidRow(
+        column(12, uiOutput("instructions_ui"))
+      )
+    ),
+
+    tabPanel(
+      label("tab_changelog", "Changelog"),
+      value = "changelog",
+      fluidRow(
+        column(12, uiOutput("changelog_ui"))
+      )
+    ),
+
+    tabPanel(
+      label("tab_about", "About"),
+      value = "about",
+      fluidRow(
+        column(12, uiOutput("about_ui"))
+      )
     )
-  ),
-  
-  uiOutput("tabs_ui")
-)
+  )
+}
+
+ui <- function(request) {
+  default_language <- load_language(lang_default)
+  label <- function(key, fallback) {
+    tags$span(
+      `data-forecast-label` = key,
+      `data-fallback` = fallback,
+      tr(default_language, key, fallback)
+    )
+  }
+
+  fluidPage(
+    fluidRow(
+      column(8, uiOutput("title_ui")),
+      column(
+        2,
+        div(
+          style = "margin-top: 20px;",
+          checkboxInput("advanced_mode", "Advanced mode", value = FALSE)
+        )
+      ),
+      column(
+        2,
+        div(
+          style = "margin-top: 20px;",
+          selectInput(
+            "lang_select",
+            NULL,
+            choices = lang_choices,
+            selected = lang_default,
+            width = "100%"
+          )
+        )
+      )
+    ),
+    forecast_tabs(label),
+    tags$script(HTML("
+      Shiny.addCustomMessageHandler('forecast-labels', function(translations) {
+        document.querySelectorAll('[data-forecast-label]').forEach(function(label) {
+          const translation = translations[label.dataset.forecastLabel];
+          label.textContent = typeof translation === 'string' && translation.length
+            ? translation
+            : label.dataset.fallback;
+        });
+      });
+    "))
+  )
+}
 
 # ============================================================
 # SERVER
@@ -360,164 +526,14 @@ server <- function(input, output, session) {
     titlePanel(tr(Ls, "title", "PhD Completion Forecast Simulator"))
   })
   
-  output$tabs_ui <- renderUI({
-    Ls <- L()
-    
-    tabsetPanel(
-      tabPanel(
-        tr(Ls, "tab_average_prolongation", "Average prolongation"),
-        fluidRow(
-          column(4, uiOutput("controls_ui")),
-          column(
-            8,
-            uiOutput("forecast_title"),
-            plotlyOutput("timeline_plot", height = 350),
-            hr(),
-            fluidRow(
-              column(
-                6,
-                uiOutput("milestones_title"),
-                verbatimTextOutput("milestone_text")
-              ),
-              column(
-                6,
-                uiOutput("stats_title"),
-                verbatimTextOutput("stats_text")
-              )
-            )
-          )
-        )
-      ),
-      
-      tabPanel(
-        tr(Ls, "tab_semester_prolongation", "Semester prolongation"),
-        fluidRow(
-          column(4, uiOutput("controls_sem_ui")),
-          column(
-            8,
-            uiOutput("forecast_title_sem"),
-            plotlyOutput("timeline_plot_sem", height = 520),
-            hr(),
-            fluidRow(
-              column(
-                6,
-                h4(tr(Ls, "milestones", "Milestones")),
-                verbatimTextOutput("milestone_text_sem")
-              ),
-              column(
-                6,
-                h4(tr(Ls, "stats", "Statistics")),
-                verbatimTextOutput("stats_text_sem")
-              )
-            ),
-            hr(),
-            verbatimTextOutput("summary_sem")
-          )
-        )
-      ),
-      
-      tabPanel(
-        tr(Ls, "tab_instructions", "Instructions"),
-        fluidRow(
-          column(12, uiOutput("instructions_ui"))
-        )
-      ),
-      
-      tabPanel(
-        tr(Ls, "tab_changelog", "Changelog"),
-        fluidRow(
-          column(12, uiOutput("changelog_ui"))
-        )
-      ),
-      
-      tabPanel(
-        tr(Ls, "tab_about", "About"),
-        fluidRow(
-          column(12, uiOutput("about_ui"))
-        )
-      )
-    )
+  observe({
+    session$sendCustomMessage("forecast-labels", L())
   })
-  
+
   output$forecast_title   <- renderUI({ Ls <- L(); h3(tr(Ls, "forecast", "Projected Completion")) })
   output$forecast_title_sem <- renderUI({ Ls <- L(); h3(tr(Ls, "semester_forecast", "Semester-specific projection")) })
   output$milestones_title <- renderUI({ Ls <- L(); h4(tr(Ls, "milestones", "Milestones")) })
   output$stats_title      <- renderUI({ Ls <- L(); h4(tr(Ls, "stats", "Statistics")) })
-  
-  output$controls_ui <- renderUI({
-    Ls <- L()
-    avg_plot_choices <- c("timeline", "activity")
-    names(avg_plot_choices) <- c(
-      tr(Ls, "timeline_view", "Timeline view"),
-      tr(Ls, "activity_view", "Activity view")
-    )
-    
-    tagList(
-      h4(tr(Ls, "person", "Person")),
-      numericInput("birth_year", tr(Ls, "birth_year", "Birth year"), value = year(Sys.Date()) - 30, min = 1940, max = year(Sys.Date())),
-      h4(tr(Ls, "status", "Current status")),
-      dateInput("start", tr(Ls, "start_date", "Start date"), value = Sys.Date() %m-% months(6)),
-      conditionalPanel(
-        condition = "input.advanced_mode == true",
-        dateInput("today", tr(Ls, "today_date", "Current date"), value = Sys.Date())
-      ),
-      numericInput("remaining_checkpoint", tr(Ls, "remaining_activity", "Remaining activity (months)"), value = default_remaining_activity, min = 0, max = required_work, step = 0.01),
-      h4(tr(Ls, "future", "Future assumption")),
-      sliderInput("future_prolong", tr(Ls, "prolong", "Expected future prolongation (%)"), min = 0, max = 50, value = 10),
-      conditionalPanel(
-        condition = "input.advanced_mode == true",
-        checkboxInput("compare", label = tr(Ls, "compare", "Enable scenario B"), value = FALSE),
-        conditionalPanel(
-          condition = "input.compare == true",
-          sliderInput("future_prolong_B", tr(Ls, "prolong", "Expected future prolongation (%)"), min = 0, max = 50, value = 20)
-        )
-      ),
-      radioButtons(
-        "avg_plot_mode",
-        label = tr(Ls, "plot_style", "Plot style"),
-        choices = avg_plot_choices,
-        selected = "timeline",
-        inline = TRUE
-      ),
-      hr(),
-      strong(tr(Ls, "requirement", "Program requirement:")),
-      p(tr(Ls, "req_text", "48 work months (no prolongation)"))
-    )
-  })
-  
-  output$controls_sem_ui <- renderUI({
-    Ls <- L()
-    sem_plot_choices <- c("timeline", "activity")
-    names(sem_plot_choices) <- c(
-      tr(Ls, "timeline_view", "Timeline view"),
-      tr(Ls, "activity_view", "Activity view")
-    )
-    
-    tagList(
-      h4(tr(Ls, "person", "Person")),
-      numericInput("birth_year_sem", tr(Ls, "birth_year", "Birth year"), value = year(Sys.Date()) - 30, min = 1940, max = year(Sys.Date())),
-      h4(tr(Ls, "status", "Current status")),
-      dateInput("start_sem", tr(Ls, "start_date", "Start date"), value = Sys.Date() %m-% months(6)),
-      radioButtons(
-        "sem_plot_mode",
-        label = tr(Ls, "plot_style", "Plot style"),
-        choices = sem_plot_choices,
-        selected = "timeline",
-        inline = TRUE
-      ),
-      h4(tr(Ls, "prolongation_per_semester", "Prolongation per semester (%)")),
-      lapply(1:8, function(i) {
-        numericInput(
-          inputId = paste0("sem_p_", i),
-          label   = paste(tr(Ls, "semester", "Semester"), i),
-          value   = 0,
-          min     = 0,
-          max     = 100,
-          step    = 1
-        )
-      })
-    )
-  })
   
   output$instructions_ui <- renderUI({
     includeMarkdown(file.path("lang", paste0(lang_code(), "_instructions.md")))
