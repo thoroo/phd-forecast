@@ -264,6 +264,18 @@ simulate_semesters_from_start <- function(start, prolong_vec, min_semesters = 8,
   )
 }
 
+semester_milestone_date <- function(path, threshold) {
+  crossing <- which(path$activity >= threshold)[1]
+  if (is.na(crossing)) return(NA_Date_)
+  if (crossing == 1) return(path$date[1])
+
+  before <- crossing - 1
+  fraction <- (threshold - path$activity[before]) /
+    (path$activity[crossing] - path$activity[before])
+  segment_days <- as.numeric(path$date[crossing] - path$date[before])
+  path$date[before] + round(fraction * segment_days)
+}
+
 get_semester_prolong_vec <- function(input, n = 8) {
   x <- unlist(lapply(1:n, function(i) input[[paste0("sem_p_", i)]]), use.names = FALSE)
   x <- as.numeric(x)
@@ -835,38 +847,8 @@ server <- function(input, output, session) {
   
   semester_metrics <- reactive({
     start <- safe_date(input$start_sem)
-    today <- Sys.Date()
-    
-    prolong_vec <- get_semester_prolong_vec(input, 8)
-    sim <- simulate_semesters_from_start(start, prolong_vec, min_semesters = 8, max_extra_semesters = 20)
-    
-    path <- data.frame(
-      date = safe_date(sim$dates),
-      work = as.numeric(sim$work)
-    )
-    path <- path[!is.na(path$date) & !is.na(path$work), , drop = FALSE]
-    if (nrow(path) == 0) {
-      path <- data.frame(date = c(start, start %m+% months(1)), work = c(0, 0))
-    }
-    path$activity <- work_to_pct(path$work)
-    
-    ref_end <- start %m+% months(required_work)
-    
-    list(
-      start = start,
-      today = today,
-      prolong_vec = prolong_vec,
-      sim = sim,
-      path = path,
-      ref_end = ref_end
-    )
-  })
-  
-  output$milestone_text_sem <- renderText({
-    Ls <- L()
-    start <- safe_date(input$start_sem)
-    today <- Sys.Date()
     req(!is.na(start))
+    today <- Sys.Date()
     
     prolong_vec <- get_semester_prolong_vec(input, 8)
     sim <- simulate_semesters_from_start(start, prolong_vec, min_semesters = 8, max_extra_semesters = 20)
@@ -877,18 +859,34 @@ server <- function(input, output, session) {
     )
     path <- path[!is.na(path$date) & !is.na(path$work), , drop = FALSE]
     path <- path[!duplicated(path$date), , drop = FALSE]
-    path <- path[order(path$date), , drop = FALSE]
     path$activity <- work_to_pct(path$work)
+    milestone_dates <- c(
+      semester_milestone_date(path, 50),
+      semester_milestone_date(path, 80),
+      sim$end_date
+    )
     
-    first_reach_date <- function(df, threshold) {
-      idx <- which(df$activity >= threshold)
-      if (length(idx) == 0) return(NA_Date_)
-      df$date[idx[1]]
-    }
+    ref_end <- start %m+% months(required_work)
     
-    pct50_date  <- first_reach_date(path, 50)
-    pct80_date  <- first_reach_date(path, 80)
-    pct100_date <- sim$end_date
+    list(
+      start = start,
+      today = today,
+      prolong_vec = prolong_vec,
+      sim = sim,
+      path = path,
+      milestone_dates = milestone_dates,
+      ref_end = ref_end
+    )
+  })
+  
+  output$milestone_text_sem <- renderText({
+    Ls <- L()
+    m <- semester_metrics()
+    start <- m$start
+    today <- m$today
+    pct50_date  <- m$milestone_dates[1]
+    pct80_date  <- m$milestone_dates[2]
+    pct100_date <- m$milestone_dates[3]
     
     paste0(
       tr(Ls, "label_start", "Start"), ": ", format(start, "%Y-%m-%d"), "
@@ -936,35 +934,13 @@ server <- function(input, output, session) {
   
   output$timeline_plot_sem <- renderPlotly({
     Ls <- L()
-    start <- safe_date(input$start_sem)
-    today <- Sys.Date()
-    req(!is.na(start))
-    
-    prolong_vec <- get_semester_prolong_vec(input, 8)
-    sim <- simulate_semesters_from_start(start, prolong_vec, min_semesters = 8, max_extra_semesters = 20)
-    
-    path <- data.frame(
-      date = safe_date(sim$dates),
-      work = as.numeric(sim$work)
-    )
-    path <- path[!is.na(path$date) & !is.na(path$work), , drop = FALSE]
-    
-    if (nrow(path) == 0) {
-      path <- data.frame(date = c(start, start %m+% months(1)), work = c(0, 0))
-    }
-    
-    path <- path[!duplicated(path$date), , drop = FALSE]
-    path <- path[order(path$date), , drop = FALSE]
-    path$activity <- work_to_pct(path$work)
-    
-    ref_end <- start %m+% months(required_work)
+    m <- semester_metrics()
+    start <- m$start
+    today <- m$today
+    path <- m$path
+    ref_end <- m$ref_end
     ref <- data.frame(date = c(start, ref_end), activity = c(0, 100))
-    
-    first_reach_date <- function(df, threshold) {
-      idx <- which(df$activity >= threshold)
-      if (length(idx) == 0) return(NA_Date_)
-      df$date[idx[1]]
-    }
+    milestone_dates <- m$milestone_dates
     
     y_nom  <- 1.00
     y_proj <- 0.72
@@ -993,9 +969,9 @@ server <- function(input, output, session) {
       y_past + frac * (y_end - y_past)
     }
     
-    pct50_date  <- first_reach_date(path, 50)
-    pct80_date  <- first_reach_date(path, 80)
-    pct100_date <- sim$end_date
+    pct50_date  <- milestone_dates[1]
+    pct80_date  <- milestone_dates[2]
+    pct100_date <- milestone_dates[3]
     
     semester_dates <- path$date[-1]
     semester_labels <- sapply(semester_dates, semester_label, Ls = Ls)
@@ -1043,7 +1019,7 @@ server <- function(input, output, session) {
       marks$hover <- paste0(marks$label, ": ", formatC(marks$activity, format = "f", digits = 0), "%")
       marks$label_y <- marks$activity - 5
       
-      valid_dates <- c(path$date, ref$date, sim$end_date, start, today, pct50_date, pct80_date, pct100_date)
+      valid_dates <- c(path$date, ref$date, today, milestone_dates)
       valid_dates <- valid_dates[!is.na(valid_dates)]
       xrange <- finite_date_range(valid_dates, start, ref_end)
       xmin <- xrange[1]
@@ -1086,25 +1062,23 @@ server <- function(input, output, session) {
         y = c(y_nom, y_nom, y_nom)
       )
       
+      # The last simulated checkpoint bounds scenarios without a completion date.
+      projection_end <- tail(path$date, 1)
+      scenario_dates <- sort(unique(c(start, min(today, projection_end), projection_end)))
       scen <- data.frame(
-        date = c(start, today, sim$end_date),
-        y = c(
-          scenario_y_path(start, today, sim$end_date, y_proj),
-          scenario_y_path(today, today, sim$end_date, y_proj),
-          y_proj
-        )
+        date = scenario_dates,
+        y = vapply(scenario_dates, function(d) scenario_y_path(d, today, projection_end, y_proj), numeric(1))
       )
       
       semester_points <- data.frame(
         date = semester_dates,
-        y = sapply(semester_dates, function(d) scenario_y_path(d, today, sim$end_date, y_proj)),
+        y = vapply(semester_dates, function(d) scenario_y_path(d, today, projection_end, y_proj), numeric(1)),
         label = semester_labels,
         stringsAsFactors = FALSE
       )
       semester_points$label_y <- semester_points$y + 0.05
       semester_points$text <- paste0(semester_points$label, ": ", format(semester_points$date, "%Y-%m-%d"))
       
-      milestone_dates <- c(pct50_date, pct80_date, pct100_date)
       milestone_labels <- c(tr(Ls, "pct_50", "50%"), tr(Ls, "pct_80", "80%"), tr(Ls, "pct_100", "100%"))
       valid <- !is.na(milestone_dates)
       
@@ -1114,11 +1088,11 @@ server <- function(input, output, session) {
         stringsAsFactors = FALSE
       )
       
-      milestone_df$y <- sapply(milestone_df$date, function(d) scenario_y_path(d, today, sim$end_date, y_proj))
+      milestone_df$y <- vapply(milestone_df$date, function(d) scenario_y_path(d, today, projection_end, y_proj), numeric(1))
       milestone_df$label_y <- milestone_df$y - 0.05
-      milestone_df$text <- paste0(milestone_df$label, ": ", format(milestone_df$date, "%Y-%m-%d"))
+      milestone_df$text <- sprintf("%s: %s", milestone_df$label, format(milestone_df$date, "%Y-%m-%d"))
       
-      valid_dates <- c(start, today, semester_dates, milestone_dates, ref_end, sim$end_date)
+      valid_dates <- c(path$date, today, milestone_dates, ref_end)
       valid_dates <- valid_dates[!is.na(valid_dates)]
       xrange <- finite_date_range(valid_dates, start, ref_end)
       xmin <- xrange[1]

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+Fixed:
+- Calculate 50% and 80% semester milestone dates between checkpoints and show the same dates in both plots and the summary.
+- Render the semester timeline when the simulation reaches no milestones.
+
 ## 0.2.0
 2026-10-03
 
