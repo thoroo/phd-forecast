@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+Added:
+- Publish Docker images and a GitHub Release when a new changelog version reaches main.
+
 ## 0.3.0
 
 Fixed:

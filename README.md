@@ -96,7 +96,7 @@ docker pull ghcr.io/thoroo/phd-forecast:latest
 docker run -p 3838:3838 --name phd-forecast --restart unless-stopped ghcr.io/thoroo/phd-forecast:latest
 ```
 
-Replace `latest` with a version tag such as `v0.2.1` to pin the release.
+Replace `latest` with a version tag such as `v0.3.0` to pin the release.
 
 ### Build locally
 

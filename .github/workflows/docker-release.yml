@@ -2,38 +2,141 @@ name: Publish Docker release
 
 on:
   push:
+    branches:
+      - main
+    paths:
+      - CHANGELOG.md
     tags:
       - 'v[0-9]+.[0-9]+.[0-9]+'
 
+concurrency:
+  group: publish-docker-release
+  cancel-in-progress: false
+
 jobs:
   docker:
-    name: Build, test, and publish image
+    name: Build, test, and publish release
     if: ${{ !github.event.deleted }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     permissions:
-      contents: read
+      contents: write
       packages: write
     steps:
       - name: Check out repository
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
         with:
+          fetch-depth: 0
           persist-credentials: false
 
+      - name: Determine release version
+        id: release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          version_at() {
+            git show "$1:CHANGELOG.md" | awk '
+              { sub(/\r$/, "") }
+              /^## [0-9]+\.[0-9]+\.[0-9]+$/ && !found { print $2; found = 1 }
+            '
+          }
+
+          target=$(git rev-parse HEAD)
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            tag="$GITHUB_REF_NAME"
+          else
+            version=$(version_at "$target")
+            previous=$(version_at "$BEFORE")
+            if [[ -z "$version" || "$version" == "$previous" ]]; then
+              echo "No new release version in CHANGELOG.md."
+              exit 0
+            fi
+            if [[ -n "$previous" && "$(printf '%s\n' "$previous" "$version" | sort -V | tail -n 1)" != "$version" ]]; then
+              echo "Release version $version is older than $previous." >&2
+              exit 1
+            fi
+            tag="v$version"
+          fi
+
+          if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Invalid release tag: $tag" >&2
+            exit 1
+          fi
+
+          tag_ref="refs/tags/$tag"
+          if git show-ref --verify --quiet "$tag_ref"; then
+            if [[ "$(git rev-parse "$tag_ref^{commit}")" != "$target" ]]; then
+              echo "$tag already points to a different commit." >&2
+              exit 1
+            fi
+            if gh release view "$tag" --json isDraft --jq .isDraft | grep -qx false; then
+              echo "Release $tag is already published."
+              exit 0
+            fi
+          fi
+
+          notes="$RUNNER_TEMP/phd-forecast-release-notes.md"
+          awk -v heading="## ${tag#v}" '
+            { sub(/\r$/, "") }
+            /^## / {
+              if (found) exit
+              found = ($0 == heading)
+              next
+            }
+            found { print }
+          ' CHANGELOG.md > "$notes"
+          if ! grep -q '[^[:space:]]' "$notes"; then
+            echo "No release notes for $tag in CHANGELOG.md." >&2
+            exit 1
+          fi
+
+          {
+            echo "tag=$tag"
+            echo "target=$target"
+            echo "notes=$notes"
+          } >> "$GITHUB_OUTPUT"
+
       - name: Build and check the Docker image
+        if: steps.release.outputs.tag != ''
         uses: ./.github/actions/check-docker-image
         with:
           image: phd-forecast:release
 
+      - name: Create the version tag
+        if: steps.release.outputs.tag != '' && github.ref_type == 'branch'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.release.outputs.tag }}
+          TARGET: ${{ steps.release.outputs.target }}
+        run: |
+          if ! git show-ref --verify --quiet "refs/tags/$TAG"; then
+            gh api "repos/$GITHUB_REPOSITORY/git/refs" \
+              -f ref="refs/tags/$TAG" -f sha="$TARGET"
+          fi
+
       - name: Publish tested image to GitHub Container Registry
+        if: steps.release.outputs.tag != ''
         shell: bash
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.release.outputs.tag }}
         run: |
           image="ghcr.io/${GITHUB_REPOSITORY,,}"
-          versioned_image="$image:$GITHUB_REF_NAME"
+          versioned_image="$image:$TAG"
           docker tag phd-forecast:release "$versioned_image"
           printf '%s\n' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
           docker push "$versioned_image"
           docker tag "$versioned_image" "$image:latest"
           docker push "$image:latest"
+
+      - name: Publish GitHub Release
+        if: steps.release.outputs.tag != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.release.outputs.tag }}
+          NOTES: ${{ steps.release.outputs.notes }}
+        run: gh release create "$TAG" --verify-tag --title "$TAG" --notes-file "$NOTES"
