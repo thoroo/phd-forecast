@@ -387,7 +387,10 @@ forecast_tabs <- function(label) {
         column(
           8,
           uiOutput("forecast_title"),
-          plotlyOutput("timeline_plot", height = 350),
+          conditionalPanel(
+            condition = "Number.isFinite(input.remaining_checkpoint)",
+            plotlyOutput("timeline_plot", height = 350)
+          ),
           hr(),
           fluidRow(
             column(
@@ -547,10 +550,19 @@ server <- function(input, output, session) {
     includeMarkdown("ABOUT.md")
   })
   
+  remaining_activity <- reactive({
+    value <- input$remaining_checkpoint
+    shiny::validate(need(
+      length(value) == 1L && is.finite(value),
+      tr(L(), "remaining_activity_required", "Enter the remaining activity in months.")
+    ))
+    value
+  })
+
   output$timeline_plot <- renderPlotly({
     Ls <- L()
     
-    A <- calc_average(input$start, input$today, input$remaining_checkpoint, input$future_prolong)
+    A <- calc_average(input$start, input$today, remaining_activity(), input$future_prolong)
     
     start <- A$start
     today <- A$today
@@ -569,7 +581,7 @@ server <- function(input, output, session) {
     
     compare_on <- isTRUE(input$compare)
     if (compare_on) {
-      B <- calc_average(input$start, input$today, input$remaining_checkpoint, input$future_prolong_B)
+      B <- calc_average(input$start, input$today, remaining_activity(), input$future_prolong_B)
       endB <- B$end_date
       pB <- input$future_prolong_B
     }
@@ -696,7 +708,7 @@ server <- function(input, output, session) {
       
       if (compare_on) {
         
-        B <- calc_average(input$start, input$today, input$remaining_checkpoint, input$future_prolong_B)
+        B <- calc_average(input$start, input$today, remaining_activity(), input$future_prolong_B)
         endB <- B$end_date
         pB <- input$future_prolong_B
         
@@ -795,7 +807,7 @@ server <- function(input, output, session) {
   output$milestone_text <- renderText({
     Ls <- L()
     
-    A <- calc_average(input$start, input$today, input$remaining_checkpoint, input$future_prolong)
+    A <- calc_average(input$start, input$today, remaining_activity(), input$future_prolong)
     
     start <- A$start
     today <- A$today
@@ -845,7 +857,7 @@ server <- function(input, output, session) {
   
   output$stats_text <- renderText({
     Ls <- L()
-    A <- calc_average(input$start, input$today, input$remaining_checkpoint, input$future_prolong)
+    A <- calc_average(input$start, input$today, remaining_activity(), input$future_prolong)
     
     warn <- ""
     if (isTRUE(A$adjusted)) {

@@ -30,6 +30,7 @@
   "semester": "Semester",
 
   "remaining_activity": "Remaining activity (months)",
+  "remaining_activity_required": "Enter the remaining activity in months.",
 
   "future": "Future assumption",
   "prolong": "Expected future prolongation (%)",

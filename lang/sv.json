@@ -30,6 +30,7 @@
   "semester": "Termin",
 
   "remaining_activity": "Återstående aktivitet (månader)",
+  "remaining_activity_required": "Ange återstående aktivitet i månader.",
 
   "future": "Antagande framåt",
   "prolong": "Förväntad framtida förlängning (%)",

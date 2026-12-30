@@ -6,6 +6,7 @@ Fixed:
 - Calculate 50% and 80% semester milestone dates between checkpoints and show the same dates in both plots and the summary.
 - Render the semester timeline when the simulation reaches no milestones.
 - Preserve both calculators' inputs and the selected tab when switching languages.
+- Prompt for remaining activity when the field is blank and restore the average forecast when a number is entered.
 
 ## 0.2.0
 2026-10-03
