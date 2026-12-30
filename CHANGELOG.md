@@ -9,6 +9,9 @@ Fixed:
 - Prompt for remaining activity when the field is blank and restore the average forecast when a number is entered.
 - Hide Scenario B in both average forecast views and the milestone summary when Advanced mode is off.
 
+Added:
+- Publish smoke-tested Docker images to GitHub Container Registry with version and latest tags.
+
 ## 0.2.0
 2026-10-03
 

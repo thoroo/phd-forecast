@@ -1,0 +1,71 @@
+name: Publish Docker release
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+
+jobs:
+  docker:
+    name: Build, test, and publish image
+    if: ${{ !github.event.deleted }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+
+      - name: Validate Compose example
+        run: docker compose -f docker-compose.yml.example config --quiet
+
+      - name: Build image
+        run: |
+          docker build \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --tag phd-forecast:release .
+
+      - name: Check the Shiny HTTP endpoint
+        id: smoke
+        shell: bash
+        run: |
+          docker run --detach --name phd-forecast-smoke --publish 127.0.0.1::3838 phd-forecast:release
+          endpoint=$(docker port phd-forecast-smoke 3838/tcp)
+          status=$(curl --fail --silent --show-error --output /dev/null --write-out '%{http_code}' \
+            --max-time 5 --retry 30 --retry-all-errors --retry-delay 2 --retry-max-time 60 \
+            "http://${endpoint}/")
+          if [[ "$status" != 2?? ]]; then
+            echo "Expected a successful Shiny response, received HTTP $status" >&2
+            exit 1
+          fi
+
+      - name: Show container logs on failure
+        if: ${{ failure() && steps.smoke.outcome == 'failure' }}
+        run: |
+          if docker container inspect phd-forecast-smoke >/dev/null 2>&1; then
+            docker logs phd-forecast-smoke
+          fi
+
+      - name: Remove smoke-test container
+        if: ${{ always() && steps.smoke.outcome != 'skipped' }}
+        run: |
+          if docker container inspect phd-forecast-smoke >/dev/null 2>&1; then
+            docker rm --force phd-forecast-smoke
+          fi
+
+      - name: Publish tested image to GitHub Container Registry
+        shell: bash
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          versioned_image="$image:$GITHUB_REF_NAME"
+          docker tag phd-forecast:release "$versioned_image"
+          printf '%s\n' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker push "$versioned_image"
+          docker tag "$versioned_image" "$image:latest"
+          docker push "$image:latest"

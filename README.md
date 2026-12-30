@@ -86,32 +86,32 @@ shiny::runApp()
 
 ## Docker deployment
 
-If you prefer to self-host the app as a docker container.
+### Pull a released version
 
-Build the image:
+```sh
+docker pull ghcr.io/thoroo/phd-forecast:latest
+docker run -p 3838:3838 --name phd-forecast --restart unless-stopped ghcr.io/thoroo/phd-forecast:latest
+```
+
+Replace `latest` with a version tag such as `v0.2.1` to pin the release.
+
+### Build locally
 
 ```sh
 docker build -t phd-forecast .
-```
-
-Run the container:
-
-```sh
 docker run -p 3838:3838 --name phd-forecast --restart unless-stopped phd-forecast
 ```
 
-Then open:
-
-`http://localhost:3838`
+Open `http://localhost:3838` after starting the container.
 
 ## Docker Compose
 
-Docker Compose provides an easier way to manage the app lifecycle:
+Copy the example for a new deployment, then pull and start the image:
 
 ```sh
 cp docker-compose.yml.example docker-compose.yml
-
-docker compose up -d --build
+docker compose pull
+docker compose up -d
 ```
 
 To stop the app:

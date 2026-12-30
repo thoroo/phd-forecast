@@ -1,6 +1,6 @@
 services:
   phd-forecast:
-    build: .
+    image: ghcr.io/thoroo/phd-forecast:latest
     container_name: phd-forecast
     ports:
       - "3838:3838"
