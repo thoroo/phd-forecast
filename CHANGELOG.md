@@ -1,8 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
 Fixed:
+- Fix JSON serialization errors when rendering forecast plots.
 - Calculate 50% and 80% semester milestone dates between checkpoints and show the same dates in both plots and the summary.
 - Render the semester timeline when the simulation reaches no milestones.
 - Preserve both calculators' inputs and the selected tab when switching languages.
@@ -10,6 +11,7 @@ Fixed:
 - Hide Scenario B in both average forecast views and the milestone summary when Advanced mode is off.
 
 Added:
+- Build and smoke-test the Docker image on pull requests and pushes to main.
 - Publish smoke-tested Docker images to GitHub Container Registry with version and latest tags.
 
 Changed:
