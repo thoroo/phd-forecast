@@ -559,6 +559,10 @@ server <- function(input, output, session) {
     value
   })
 
+  compare_enabled <- reactive({
+    isTRUE(input$advanced_mode) && isTRUE(input$compare)
+  })
+
   output$timeline_plot <- renderPlotly({
     Ls <- L()
     
@@ -579,7 +583,7 @@ server <- function(input, output, session) {
     m80A  <- milestone_date_model(start, today, done, elapsed, pA, 0.8 * required_work)
     mEndA <- milestone_date_model(start, today, done, elapsed, pA, required_work)
     
-    compare_on <- isTRUE(input$compare)
+    compare_on <- compare_enabled()
     if (compare_on) {
       B <- calc_average(input$start, input$today, remaining_activity(), input$future_prolong_B)
       endB <- B$end_date
@@ -825,7 +829,7 @@ server <- function(input, output, session) {
     
     end_label <- tr(Ls, "end", "End")
     
-    if (!isTRUE(input$compare)) {
+    if (!compare_enabled()) {
       return(paste0(
         "50%: ", format(m50A, "%Y-%m-%d"), " — ", dur50A, "\n",
         "80%: ", format(m80A, "%Y-%m-%d"), " — ", dur80A, "\n",
