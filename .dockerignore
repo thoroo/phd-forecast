@@ -7,3 +7,8 @@
 .DS_Store
 *.tar
 *.zip
+
+.Rproj.user
+renv/*
+!renv/activate.R
+!renv/settings.json

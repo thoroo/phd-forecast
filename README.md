@@ -128,7 +128,7 @@ This repository includes:
 - `.dockerignore` to keep builds clean and efficient
 - `renv.lock` for reproducible package versions
 
-The Docker image uses the app’s locked R package environment and is intended to make deployment more consistent across hosts.
+The Docker build restores `renv.lock` in a separate build stage. The final image uses `rocker/r-ver` and contains the app, its installed R packages, and the system libraries needed at runtime.
 
 ## Limitations
 

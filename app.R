@@ -5,6 +5,9 @@ library(lubridate)
 library(plotly)
 library(jsonlite)
 
+# Shiny loads markdown when rendering the help tabs. Declare it for renv snapshots.
+loadNamespace("markdown")
+
 # ============================================================
 # Fixed variables
 # ============================================================

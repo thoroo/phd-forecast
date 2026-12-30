@@ -12,6 +12,10 @@ Fixed:
 Added:
 - Publish smoke-tested Docker images to GitHub Container Registry with version and latest tags.
 
+Changed:
+- Build the Docker image on Rocker’s R runtime and install additional package build dependencies in a separate stage.
+- Update the R package lockfile and drop unused recommended packages.
+
 ## 0.2.0
 2026-10-03
 
