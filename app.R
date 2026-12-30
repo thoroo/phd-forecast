@@ -19,6 +19,13 @@ default_remaining_activity <- required_work - default_past_months * (1 - default
 # ============================================================
 # Helpers
 # ============================================================
+forecast_widget <- function(plot) {
+  widget <- ggplotly(plot, tooltip = "text")
+  # ggplotly has built the traces. Its internal mappings contain formulas that JSON cannot encode.
+  widget$x$attrs <- NULL
+  widget
+}
+
 safe_date <- function(x) {
   if (inherits(x, "Date")) return(x)
   if (is.null(x) || length(x) == 0 || identical(x, "") || all(is.na(x))) return(as.Date(NA))
@@ -644,7 +651,7 @@ server <- function(input, output, session) {
           theme_minimal()
       )
       
-      ggplotly(p, tooltip = "text")
+      forecast_widget(p)
       
     } else {
       
@@ -804,7 +811,7 @@ server <- function(input, output, session) {
           )
       )
       
-      ggplotly(p, tooltip = "text")
+      forecast_widget(p)
     }
   })
   
@@ -1085,7 +1092,7 @@ server <- function(input, output, session) {
           theme_minimal()
       )
       
-      ggplotly(p, tooltip = "text")
+      forecast_widget(p)
       
     } else {
       
@@ -1163,7 +1170,7 @@ server <- function(input, output, session) {
           )
       )
       
-      ggplotly(p, tooltip = "text")
+      forecast_widget(p)
     }
   })
   
