@@ -2,6 +2,7 @@
 .github
 .Rhistory
 .RData
+.Renviron
 .Ruserdata
 .DS_Store
 *.tar
