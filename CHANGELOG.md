@@ -4,6 +4,8 @@
 
 Added:
 - Publish Docker images and a GitHub Release when a new changelog version reaches main.
+- Scan locked CRAN packages and the latest published Docker image weekly for known vulnerabilities.
+- Check monthly for GitHub Actions updates with Dependabot.
 
 ## 0.3.0
 

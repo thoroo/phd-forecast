@@ -1,0 +1,65 @@
+name: Dependency scans
+
+on:
+  schedule:
+    - cron: '23 8 * * 2'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cran:
+    name: Scan the CRAN lockfile
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+
+      - name: Query OSV for locked CRAN packages
+        shell: bash
+        run: python3 .github/scripts/check-cran-advisories.py | tee "$GITHUB_STEP_SUMMARY"
+
+  image:
+    name: Scan the published Docker image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Resolve release image digest
+        id: image
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "The latest GitHub release has an unexpected version tag." >&2
+            exit 1
+          fi
+
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          manifest=$(docker buildx imagetools inspect "$image:$tag")
+          digest=$(awk '$1 == "Digest:" { print $2; exit }' <<< "$manifest")
+          if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "Could not resolve a digest for $image:$tag." >&2
+            exit 1
+          fi
+
+          echo "ref=$image@$digest" >> "$GITHUB_OUTPUT"
+          printf 'Scanning `%s:%s` at `%s`. See the Trivy step log for findings.\n' \
+            "$image" "$tag" "$digest" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Scan release image with Trivy
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_IMAGE_SRC: remote
+        with:
+          version: v0.77.0
+          image-ref: ${{ steps.image.outputs.ref }}
+          scanners: vuln
+          format: table
+          exit-code: '0'
+          timeout: 10m
