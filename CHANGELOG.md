@@ -7,6 +7,9 @@ Added:
 - Scan locked CRAN packages and the latest published Docker image weekly for known vulnerabilities.
 - Check monthly for GitHub Actions updates with Dependabot.
 
+Changed:
+- Build and smoke-test Docker images only for changelog version bumps and on-demand workflow runs.
+
 ## 0.3.0
 
 Fixed:

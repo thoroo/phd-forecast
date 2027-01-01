@@ -1,7 +1,7 @@
 # PhD-forecast
 
 [![Version 0.3.0](https://img.shields.io/badge/version-0.3.0-blue)](CHANGELOG.md#030)
-[![Docker image build and smoke test](https://github.com/thoroo/phd-forecast/actions/workflows/docker-ci.yml/badge.svg?branch=main&event=push)](https://github.com/thoroo/phd-forecast/actions/workflows/docker-ci.yml)
+[![Docker release workflow](https://github.com/thoroo/phd-forecast/actions/workflows/docker-release.yml/badge.svg?branch=main&event=push)](https://github.com/thoroo/phd-forecast/actions/workflows/docker-release.yml)
 
 > **⚠️ Beta software — projections may be inaccurate. Use for guidance only.**
 
